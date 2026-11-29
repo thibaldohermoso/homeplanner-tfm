@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { CalendarDays, CheckSquare, Home, LogOut, Plus, Receipt, ShoppingBasket, Utensils } from "lucide-react";
+import { CalendarDays, CheckSquare, Home, LogOut, Plus, Receipt, ShoppingBasket, StickyNote, Utensils } from "lucide-react";
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { signOut } from "@/lib/services/auth";
@@ -15,6 +15,7 @@ const items = [
   { href: "/expenses", label: "Gastos", icon: Receipt },
   { href: "/calendar", label: "Calendario", icon: CalendarDays },
   { href: "/meals", label: "Comidas", icon: Utensils },
+  { href: "/notes", label: "Notas", icon: StickyNote },
 ];
 
 export function AppNav() {

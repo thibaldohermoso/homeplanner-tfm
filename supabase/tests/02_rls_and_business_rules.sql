@@ -1,7 +1,8 @@
 -- Crea tres usuarios temporales dentro de la transacción.
--- A y B comparten un hogar; C permanece sin hogar. Todo se revierte al terminar.
+-- A y B empiezan en hogares separados; después B se une al hogar de A.
+-- C permanece sin hogar. Todo se revierte al terminar.
 begin;
-select plan(24);
+select plan(54);
 
 create temp table hp_test_users(n int, id uuid primary key);
 insert into auth.users (id, aud, role, email, email_confirmed_at)
@@ -53,10 +54,109 @@ insert into hp_created_household select public.create_household('HP Test Seeded'
 select is((select count(*)::int from public.expense_categories where household_id = (select id from hp_created_household)), 6, 'create_household siembra seis categorías');
 select throws_ok($$select public.join_household('NO-EXISTE')$$, 'Código de invitación no válido', 'join_household rechaza un código inválido');
 
+set local role postgres;
+insert into public.expense_categories (household_id, name, color, kind)
+select a_id, 'Ingresos de prueba', '#00aa00', 'income' from hp_test_households;
+insert into public.stores (household_id, name)
+select a_id, 'Tienda A' from hp_test_households;
+insert into public.stores (household_id, name)
+select b_id, 'Tienda B' from hp_test_households;
+insert into public.children (household_id, name)
+select a_id, 'Hijo A' from hp_test_households;
+insert into public.children (household_id, name)
+select b_id, 'Hijo B' from hp_test_households;
+insert into public.canteen_days (household_id, child_id, day, created_by)
+select a_id, (select id from public.children where household_id = a_id), current_date, (select id from hp_test_users where n = 1)
+from hp_test_households;
+insert into public.canteen_days (household_id, child_id, day, created_by)
+select b_id, (select id from public.children where household_id = b_id), current_date, (select id from hp_test_users where n = 2)
+from hp_test_households;
+insert into public.task_templates (household_id, title, weekdays, starts_on, assigned_to, created_by)
+select a_id, 'Plantilla A', array[extract(isodow from current_date)::smallint], current_date,
+       (select id from hp_test_users where n = 1), (select id from hp_test_users where n = 1)
+from hp_test_households;
+insert into public.task_templates (household_id, title, weekdays, starts_on, assigned_to, created_by)
+select b_id, 'Plantilla B', array[extract(isodow from current_date)::smallint], current_date,
+       (select id from hp_test_users where n = 2), (select id from hp_test_users where n = 2)
+from hp_test_households;
+insert into public.dishes (household_id, title, default_meal_type, created_by)
+select a_id, 'Plato A', 'lunch', (select id from hp_test_users where n = 1) from hp_test_households;
+insert into public.dishes (household_id, title, default_meal_type, created_by)
+select b_id, 'Plato B', 'lunch', (select id from hp_test_users where n = 2) from hp_test_households;
+insert into public.notes (household_id, title, body, visibility, created_by)
+select a_id, 'Nota privada A', 'Solo A', 'private', (select id from hp_test_users where n = 1) from hp_test_households;
+insert into public.notes (household_id, title, body, visibility, created_by)
+select a_id, 'Nota compartida A', 'Visible para el hogar', 'shared', (select id from hp_test_users where n = 1) from hp_test_households;
+insert into public.notes (household_id, title, body, visibility, created_by)
+select b_id, 'Nota privada B', 'Solo B', 'private', (select id from hp_test_users where n = 2) from hp_test_households;
+insert into public.notes (household_id, title, body, visibility, created_by)
+select b_id, 'Nota compartida B', 'Visible para B', 'shared', (select id from hp_test_users where n = 2) from hp_test_households;
+
+create temp table hp_test_new_rows as
+select
+  (select id from public.stores where household_id = a_id and name = 'Tienda A') as a_store_id,
+  (select id from public.stores where household_id = b_id and name = 'Tienda B') as b_store_id,
+  (select id from public.children where household_id = a_id and name = 'Hijo A') as a_child_id,
+  (select id from public.children where household_id = b_id and name = 'Hijo B') as b_child_id,
+  (select id from public.task_templates where household_id = a_id and title = 'Plantilla A') as a_template_id,
+  (select id from public.task_templates where household_id = b_id and title = 'Plantilla B') as b_template_id,
+  (select id from public.dishes where household_id = a_id and title = 'Plato A') as a_dish_id,
+  (select id from public.dishes where household_id = b_id and title = 'Plato B') as b_dish_id,
+  (select id from public.notes where household_id = a_id and title = 'Nota privada A') as a_private_note_id,
+  (select id from public.notes where household_id = a_id and title = 'Nota compartida A') as a_shared_note_id,
+  (select id from public.notes where household_id = b_id and title = 'Nota privada B') as b_private_note_id,
+  (select id from public.notes where household_id = b_id and title = 'Nota compartida B') as b_shared_note_id
+from hp_test_households;
+grant select on hp_test_new_rows to authenticated;
+
+set local role authenticated;
+select set_config('request.jwt.claims', json_build_object('sub', (select id from hp_test_users where n = 1)::text, 'role', 'authenticated')::text, true);
+select is((select count(*)::int from public.stores where household_id = (select a_id from hp_test_households)), 1, 'A ve sus mercados');
+select is((select count(*)::int from public.children where household_id = (select a_id from hp_test_households)), 1, 'A ve sus hijos');
+select is((select count(*)::int from public.canteen_days where household_id = (select a_id from hp_test_households)), 1, 'A ve sus días de comedor');
+select is((select count(*)::int from public.task_templates where household_id = (select a_id from hp_test_households)), 1, 'A ve sus plantillas');
+select is((select count(*)::int from public.dishes where household_id = (select a_id from hp_test_households)), 1, 'A ve sus platos');
+select is((select count(*)::int from public.notes where household_id = (select a_id from hp_test_households)), 2, 'A ve sus notas del hogar');
+select is((select count(*)::int from public.stores where household_id = (select b_id from hp_test_households)), 0, 'A no ve mercados de otro hogar');
+select is((select count(*)::int from public.children where household_id = (select b_id from hp_test_households)), 0, 'A no ve hijos de otro hogar');
+select is((select count(*)::int from public.canteen_days where household_id = (select b_id from hp_test_households)), 0, 'A no ve comedor de otro hogar');
+select is((select count(*)::int from public.task_templates where household_id = (select b_id from hp_test_households)), 0, 'A no ve plantillas de otro hogar');
+select is((select count(*)::int from public.dishes where household_id = (select b_id from hp_test_households)), 0, 'A no ve platos de otro hogar');
+select is((select count(*)::int from public.notes where household_id = (select b_id from hp_test_households)), 0, 'A no ve notas de otro hogar');
+select throws_ok($$insert into public.stores (household_id, name) select b_id, 'Mercado bloqueado' from hp_test_households$$, 'new row violates row-level security policy for table "stores"', 'A no puede escribir mercados de otro hogar');
+select throws_ok($$insert into public.children (household_id, name) select b_id, 'Hijo bloqueado' from hp_test_households$$, 'new row violates row-level security policy for table "children"', 'A no puede escribir hijos de otro hogar');
+select throws_ok($$insert into public.canteen_days (household_id, child_id, day) select b_id, (select b_child_id from hp_test_new_rows), current_date + 1 from hp_test_households$$, 'new row violates row-level security policy for table "canteen_days"', 'A no puede escribir comedor de otro hogar');
+select throws_ok($$insert into public.task_templates (household_id, title, weekdays) select b_id, 'Plantilla bloqueada', array[1]::smallint[] from hp_test_households$$, 'new row violates row-level security policy for table "task_templates"', 'A no puede escribir plantillas de otro hogar');
+select throws_ok($$insert into public.dishes (household_id, title) select b_id, 'Plato bloqueado' from hp_test_households$$, 'new row violates row-level security policy for table "dishes"', 'A no puede escribir platos de otro hogar');
+select throws_ok($$insert into public.notes (household_id, title, visibility, created_by) select b_id, 'Nota bloqueada', 'shared', (select id from hp_test_users where n = 1) from hp_test_households$$, 'new row violates row-level security policy for table "notes"', 'A no puede escribir notas de otro hogar');
+
 select set_config('request.jwt.claims', json_build_object('sub', (select id from hp_test_users where n = 2)::text, 'role', 'authenticated')::text, true);
 select public.join_household((select invite_code from hp_invite_code));
 select public.join_household((select invite_code from hp_invite_code));
 select is((select count(*)::int from public.household_members where household_id = (select a_id from hp_test_households) and user_id = (select id from hp_test_users where n = 2)), 1, 'unirse dos veces no duplica la membresía');
+select is((select count(*)::int from public.notes where id = (select a_private_note_id from hp_test_new_rows)), 0, 'B no ve una nota privada de otro miembro');
+select is((select count(*)::int from public.notes where id = (select a_shared_note_id from hp_test_new_rows)), 1, 'B sí ve una nota compartida del hogar');
+select is((with changed as (
+  update public.notes set title = 'Edición no autorizada'
+  where id = (select a_shared_note_id from hp_test_new_rows)
+  returning id
+) select count(*)::int from changed), 0, 'B no puede editar una nota de otro autor');
+select is((with removed as (
+  delete from public.notes
+  where id = (select a_shared_note_id from hp_test_new_rows)
+  returning id
+) select count(*)::int from removed), 0, 'B no puede borrar una nota de otro autor');
+select set_config('request.jwt.claims', json_build_object('sub', (select id from hp_test_users where n = 1)::text, 'role', 'authenticated')::text, true);
+select is((with changed as (
+  update public.notes set title = 'Nota privada A editada'
+  where id = (select a_private_note_id from hp_test_new_rows)
+  returning id
+) select count(*)::int from changed), 1, 'el autor sí puede editar su nota');
+select is((with removed as (
+  delete from public.notes
+  where id = (select a_private_note_id from hp_test_new_rows)
+  returning id
+) select count(*)::int from removed), 1, 'el autor sí puede borrar su nota');
 
 set local role postgres;
 insert into public.tasks (household_id, title, assigned_to)
@@ -81,6 +181,8 @@ select throws_ok($$insert into public.expenses (household_id, category_id, amoun
 
 set local role authenticated;
 select set_config('request.jwt.claims', json_build_object('sub', (select id from hp_test_users where n = 1)::text, 'role', 'authenticated')::text, true);
+select throws_ok($$insert into public.expenses (household_id, category_id, amount, kind) select a_id, (select id from public.expense_categories where household_id = a_id and name = 'Pruebas' and kind = 'expense'), 2.00, 'income' from hp_test_households$$, 'La categoría no pertenece al hogar o no coincide con el tipo (gasto/ingreso)', 'un ingreso no puede usar una categoría de gasto');
+select throws_ok($$insert into public.expenses (household_id, category_id, amount, kind) select a_id, (select id from public.expense_categories where household_id = a_id and name = 'Ingresos de prueba' and kind = 'income'), 2.00, 'expense' from hp_test_households$$, 'La categoría no pertenece al hogar o no coincide con el tipo (gasto/ingreso)', 'un gasto no puede usar una categoría de ingreso');
 select is((select count(*)::int from public.tasks where household_id = (select a_id from hp_test_households)), 1, 'A ve sus tareas');
 select is((select count(*)::int from public.shopping_items where household_id = (select a_id from hp_test_households)), 1, 'A ve sus compras');
 select is((select count(*)::int from public.expenses where household_id = (select a_id from hp_test_households)), 1, 'A ve sus gastos');
@@ -91,8 +193,12 @@ select set_config('request.jwt.claims', json_build_object('sub', (select id from
 select is((select count(*)::int from public.tasks), 0, 'C sin hogar no ve tareas');
 select is((select count(*)::int from public.shopping_items), 0, 'C sin hogar no ve compras');
 select is((select count(*)::int from public.expenses), 0, 'C sin hogar no ve gastos');
+select throws_ok($$select public.generate_recurring_tasks((select a_id from hp_test_households), current_date, current_date)$$, 'No perteneces a este hogar', 'generate_recurring_tasks rechaza a usuarios ajenos al hogar');
 
 select set_config('request.jwt.claims', json_build_object('sub', (select id from hp_test_users where n = 1)::text, 'role', 'authenticated')::text, true);
+select is(public.generate_recurring_tasks((select a_id from hp_test_households), current_date, current_date), 1, 'generate_recurring_tasks crea la instancia semanal');
+select is(public.generate_recurring_tasks((select a_id from hp_test_households), current_date, current_date), 0, 'generate_recurring_tasks es idempotente');
+select is((select count(*)::int from public.tasks where template_id = (select a_template_id from hp_test_new_rows) and due_date = current_date), 1, 'la generación idempotente no duplica tareas');
 select ok(public.regenerate_household_invite_code((select a_id from hp_test_households)) ~ '^[A-Z0-9]{8}$', 'el propietario regenera códigos de ocho caracteres');
 select lives_ok($$select public.transfer_household_ownership((select a_id from hp_test_households), (select id from hp_test_users where n = 2))$$, 'el propietario puede transferir el hogar');
 select is((select role::text from public.household_members where household_id = (select a_id from hp_test_households) and user_id = (select id from hp_test_users where n = 2)), 'owner', 'el nuevo propietario recibe el rol owner');

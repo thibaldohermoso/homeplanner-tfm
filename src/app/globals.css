@@ -3,6 +3,7 @@
 @import "./calendar/calendar.css";
 @import "./meals/meals.css";
 @import "./profile/profile.css";
+@import "./notes/notes.css";
 .shopping-expense-link{display:flex;align-items:center;gap:10px;margin-bottom:16px}.disabled-link{opacity:.55;pointer-events:none}
 .desktop-nav-link{display:inline-flex;align-items:center;gap:5px}
 
@@ -149,6 +150,7 @@ body { font-family: var(--font-jakarta), Arial, Helvetica, sans-serif; line-heig
 .stat-icon-violet { background: var(--violet-soft); color: var(--violet-text); }
 .stat-icon-amber { background: var(--warning-soft); color: var(--warning); }
 .stat-icon-blue { background: var(--info-soft); color: var(--info); }
+.stat-icon-red { background: var(--danger-soft); color: var(--danger); }
 .today-section + .today-section { margin-top: var(--space-4); padding-top: var(--space-4); border-top: 1px solid var(--border); }
 .today-section h3 { display: flex; align-items: center; gap: var(--space-2); font-size: .95rem; }
 .today-section h3 svg { flex: none; color: var(--accent-text); }
@@ -169,6 +171,19 @@ body { font-family: var(--font-jakarta), Arial, Helvetica, sans-serif; line-heig
 .task-meta .overdue, .today-section li .overdue { color: var(--danger); font-weight: 750; }
 .task-item.status-done { opacity: 1; background: var(--success-soft); animation: task-done var(--duration-ui) ease-out; }
 .status-done .task-title-row h3 { text-decoration: line-through; }
+.field-label { font-size: 13px; font-weight: 700; }
+.weekday-selector { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+.weekday-selector button { min-width: 44px; min-height: 44px; border: 1px solid var(--control-border); border-radius: 999px; background: var(--surface); color: var(--muted); font-weight: 800; }
+.weekday-selector button.active { border-color: var(--accent-border); background: var(--primary-soft); color: var(--accent-text); box-shadow: inset 0 -2px var(--accent-text); }
+.task-repeat-icon { display: inline-flex; align-items: center; color: var(--accent-text); }
+.weekly-templates { margin-top: var(--space-4); }
+.weekly-template-list { display: grid; gap: var(--space-3); }
+.weekly-template { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
+.weekly-template.paused { opacity: .72; }
+.weekly-template-main { min-width: 0; }
+.weekly-template-main p { margin: var(--space-2) 0 0; color: var(--muted); font-size: 13px; white-space: pre-wrap; }
+.weekly-template-actions { display: flex; align-items: center; gap: var(--space-2); flex-shrink: 0; }
+.template-choice-actions { display: flex; justify-content: flex-end; gap: var(--space-2); margin-top: var(--space-6); }
 @keyframes task-done { from { transform: scale(.985); } to { transform: scale(1); } }
 .profile-pending-email { display: table; margin-top: var(--space-2); }
 .danger-card { background: var(--danger-soft); border-color: var(--danger-border); }
@@ -176,7 +191,7 @@ body { font-family: var(--font-jakarta), Arial, Helvetica, sans-serif; line-heig
 
 @media (max-width: 1023px) {
   .page { padding-block: var(--space-8) calc(96px + env(safe-area-inset-bottom)); }
-  .bottom-nav { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .bottom-nav { grid-template-columns: repeat(7, minmax(0, 1fr)); }
   .toast { bottom: calc(76px + env(safe-area-inset-bottom)); }
 }
 @media (max-width: 760px) {
@@ -185,7 +200,14 @@ body { font-family: var(--font-jakarta), Arial, Helvetica, sans-serif; line-heig
   .stats-grid, .skeleton-panels { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dashboard-grid { grid-template-columns: minmax(0, 1fr); }
   .task-actions { grid-template-columns: minmax(0, 1fr) auto; }
+  .weekly-template { display: grid; gap: var(--space-3); }
+  .weekly-template-actions { justify-content: flex-end; flex-wrap: wrap; }
+  .weekly-template-actions .button-secondary { flex: 1; }
+  .template-choice-actions { display: grid; grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; }
+}
+@media (min-width: 1024px) {
+  .stats-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }

@@ -31,3 +31,58 @@
   .agenda-item { grid-template-columns: auto minmax(0, 1fr); }
   .agenda-item > :last-child { grid-column: 2; }
 }
+
+.calendar-mode-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; margin-bottom: 16px; padding: 4px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-muted); }
+.calendar-mode-tabs button { min-height: 44px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--muted); font-weight: 800; }
+.calendar-mode-tabs button.active { background: var(--surface); color: var(--accent-text); box-shadow: var(--shadow-sm); }
+.calendar-canteen-indicators { display: flex; flex-wrap: wrap; gap: 4px; min-height: 7px; margin-top: 6px; }
+.canteen-indicator-dot, .canteen-dot { display: block; width: 7px; height: 7px; flex: 0 0 7px; border-radius: 50%; box-shadow: 0 0 0 1px color-mix(in srgb, var(--surface) 70%, transparent); }
+.canteen-view { display: grid; gap: 16px; }
+.canteen-controls, .canteen-grid-wrap { padding: clamp(16px, 2vw, 24px); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-sm); }
+.canteen-panel-header { align-items: flex-start; }
+.canteen-panel-header p { margin-bottom: 0; }
+.canteen-child-selector { display: flex; gap: 8px; overflow-x: auto; margin-top: 18px; padding: 2px 2px 4px; }
+.canteen-child-chip { display: inline-flex; align-items: center; gap: 8px; flex: 0 0 auto; min-height: 44px; border: 1px solid var(--border); border-radius: 999px; padding: 8px 13px; background: var(--surface); color: var(--foreground); font-weight: 750; white-space: nowrap; }
+.canteen-child-chip.active { border-color: var(--accent-border); background: var(--primary-soft); color: var(--accent-text); box-shadow: inset 0 -2px var(--accent-text); }
+.canteen-child-chip:disabled { cursor: wait; opacity: .65; }
+.canteen-child-color { width: 12px; height: 12px; flex: 0 0 12px; border-radius: 50%; box-shadow: 0 0 0 2px var(--surface); }
+.canteen-summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 18px; }
+.canteen-summary strong { font-size: 14px; }
+.canteen-legend { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 16px; color: var(--muted); font-size: 12px; }
+.canteen-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.canteen-legend-swatch { width: 10px; height: 10px; border-radius: 3px; }
+.canteen-legend-past { background: var(--success); }
+.canteen-legend-future { background: var(--info); }
+.canteen-weekend-legend { opacity: .75; }
+.canteen-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
+.canteen-day-cell { display: grid; align-content: center; justify-items: center; gap: 5px; min-height: 92px; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px 4px; background: var(--surface-muted); color: var(--foreground); }
+.canteen-day-cell:hover, .canteen-day-cell:focus-visible { border-color: var(--accent-border); background: var(--primary-soft); }
+.canteen-day-cell.attended { border-color: var(--accent-border); background: var(--primary-soft); box-shadow: inset 0 0 0 1px var(--accent-border); }
+.canteen-day-cell.weekend { opacity: .62; background: var(--warning-soft); }
+.canteen-day-cell.weekend.attended { opacity: .78; }
+.canteen-day-cell-empty { border-color: transparent; background: transparent; }
+.canteen-day-cell-empty:hover { border-color: transparent; background: transparent; }
+.canteen-day-number { font-size: 16px; font-weight: 800; }
+.canteen-day-status { border-radius: 999px; padding: 2px 6px; font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; }
+.canteen-day-cell.past .canteen-day-status { color: var(--success); background: var(--success-soft); }
+.canteen-day-cell.future .canteen-day-status, .canteen-day-cell.today .canteen-day-status { color: var(--info); background: var(--info-soft); }
+.canteen-weekend-note { color: var(--muted); font-size: 9px; font-weight: 700; }
+.field-label { font-size: 13px; font-weight: 700; }
+.canteen-color-picker { display: flex; gap: 10px; flex-wrap: wrap; padding-top: 2px; }
+.canteen-color-option { width: 32px; height: 32px; border: 3px solid var(--surface); border-radius: 50%; box-shadow: 0 0 0 1px var(--border); }
+.canteen-color-option.active { box-shadow: 0 0 0 2px var(--accent-text); }
+
+@media (max-width: 760px) {
+  .calendar-mode-tabs { margin-bottom: 12px; }
+  .canteen-panel-header { display: block; }
+  .canteen-panel-header > .button { width: 100%; margin-top: 14px; }
+  .canteen-controls, .canteen-grid-wrap { padding: 16px; }
+  .canteen-summary { align-items: stretch; }
+  .canteen-summary > .button { width: 100%; }
+  .canteen-day-cell { min-height: 68px; padding: 5px 2px; }
+  .canteen-day-number { font-size: 14px; }
+  .canteen-day-status { padding: 2px 4px; font-size: 9px; }
+  .canteen-weekend-note { font-size: 8px; }
+  .calendar-canteen-indicators { margin-top: 3px; gap: 3px; }
+  .canteen-indicator-dot, .canteen-dot { width: 6px; height: 6px; flex-basis: 6px; }
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { amountToCents, centsToAmount } from "@/lib/utils/money";
+import { amountToCents, balanceCents, centsToAmount, signedAmountCents, sumByKindCents } from "@/lib/utils/money";
 
 describe("importes en céntimos", () => {
   it("acepta coma decimal y completa los céntimos", () => {
@@ -17,5 +17,15 @@ describe("importes en céntimos", () => {
     expect(centsToAmount(105.6)).toBe("1.06");
     expect(centsToAmount(-20)).toBe("0.00");
     expect(centsToAmount(7)).toBe("0.07");
+  });
+
+  it("aplica el signo por tipo y calcula el balance", () => {
+    const rows = [
+      { amount: "1.500,00", kind: "income" as const },
+      { amount: "200,50", kind: "expense" as const },
+    ];
+    expect(signedAmountCents(rows[0].amount, rows[0].kind)).toBe(150000);
+    expect(sumByKindCents(rows, "expense")).toBe(20050);
+    expect(balanceCents(rows)).toBe(129950);
   });
 });

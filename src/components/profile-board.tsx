@@ -88,7 +88,6 @@ export function ProfileBoard({ canDeleteAccount }: { canDeleteAccount: boolean }
 
   function notify(message: string, tone: ToastState["tone"] = "info") {
     setToast({ message, tone });
-    window.setTimeout(() => setToast(null), 4500);
   }
 
   async function loadData() {

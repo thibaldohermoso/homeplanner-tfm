@@ -26,3 +26,32 @@ export function monthCells(month: Date) {
     return day < 1 || day > last.getDate() ? null : new Date(month.getFullYear(), month.getMonth(), day);
   });
 }
+
+export function monthRange(month: Date) {
+  return {
+    from: localDateKey(new Date(month.getFullYear(), month.getMonth(), 1)),
+    to: localDateKey(new Date(month.getFullYear(), month.getMonth() + 1, 1)),
+  };
+}
+
+export function weekdaysOf(date: Date) {
+  const monday = mondayOf(date);
+  return Array.from({ length: 5 }, (_, index) => {
+    const weekday = new Date(monday);
+    weekday.setDate(monday.getDate() + index);
+    return weekday;
+  });
+}
+
+export function isWeekend(date: Date) {
+  return date.getDay() === 0 || date.getDay() === 6;
+}
+
+export type DayRelation = "past" | "today" | "future";
+
+export function dayRelation(dayISO: string, reference = new Date()): DayRelation {
+  const referenceISO = localDateKey(reference);
+  if (dayISO < referenceISO) return "past";
+  if (dayISO > referenceISO) return "future";
+  return "today";
+}

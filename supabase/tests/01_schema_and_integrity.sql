@@ -1,9 +1,21 @@
 begin;
-select plan(19);
+select plan(31);
 
 select has_table('public', 'tasks', 'existe la tabla de tareas');
 select has_table('public', 'shopping_items', 'existe la tabla de artículos');
 select has_table('public', 'expenses', 'existe la tabla de gastos');
+select has_table('public', 'stores', 'existe la tabla de mercados');
+select has_table('public', 'children', 'existe la tabla de hijos');
+select has_table('public', 'canteen_days', 'existe la tabla de días de comedor');
+select has_table('public', 'task_templates', 'existe la tabla de plantillas de tareas');
+select has_table('public', 'dishes', 'existe la tabla de platos');
+select has_table('public', 'notes', 'existe la tabla de notas');
+select ok((select relrowsecurity from pg_class where oid = 'public.stores'::regclass), 'stores tiene RLS activo');
+select ok((select relrowsecurity from pg_class where oid = 'public.children'::regclass), 'children tiene RLS activo');
+select ok((select relrowsecurity from pg_class where oid = 'public.canteen_days'::regclass), 'canteen_days tiene RLS activo');
+select ok((select relrowsecurity from pg_class where oid = 'public.task_templates'::regclass), 'task_templates tiene RLS activo');
+select ok((select relrowsecurity from pg_class where oid = 'public.dishes'::regclass), 'dishes tiene RLS activo');
+select ok((select relrowsecurity from pg_class where oid = 'public.notes'::regclass), 'notes tiene RLS activo');
 select ok(exists (
   select 1 from pg_proc
   where pronamespace = 'public'::regnamespace

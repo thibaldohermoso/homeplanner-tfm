@@ -3,10 +3,10 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CalendarDays, CheckSquare, Copy, ShoppingBasket, Utensils, Wallet } from "lucide-react";
+import { ArrowUpCircle, CalendarDays, CheckSquare, Copy, Scale, ShoppingBasket, Utensils, Wallet } from "lucide-react";
 import { createClient } from "@/lib/supabase/browser";
 import { getHouseholds } from "@/lib/services/households";
-import { amountToCents, listExpenses } from "@/lib/services/expenses";
+import { listExpenses, sumByKindCents } from "@/lib/services/expenses";
 import { listMealPlans } from "@/lib/services/meals";
 import { AppNav, MealsLink } from "@/components/app-nav";
 import { Avatar, Button, Card, PageHeader, PageSkeleton } from "@/components/ui/primitives";
@@ -17,7 +17,7 @@ type Household = { id: string; name: string; invite_code: string; created_by: st
 type Member = { user_id: string; role: "owner" | "member"; profiles?: Profile | Profile[] | null };
 const currency = new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR" });
 function formatMoney(cents: number) { return currency.format(cents / 100); }
-function mealTypeLabel(type: string) { return ({ breakfast: "Desayuno", lunch: "Comida", dinner: "Cena", snack: "Merienda" } as Record<string, string>)[type] ?? type; }
+function mealTypeLabel(type: string) { return ({ breakfast: "Desayuno", lunch: "Almuerzo", dinner: "Cena", snack: "Merienda" } as Record<string, string>)[type] ?? type; }
 const eventDate = new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "short" });
 const eventTime = new Intl.DateTimeFormat("es-ES", { timeStyle: "short" });
 
@@ -27,7 +27,7 @@ export function Dashboard() {
   const [members, setMembers] = useState<Member[]>([]);
   const [email, setEmail] = useState("");
   const [displayName, setDisplayName] = useState("");
-  const [stats, setStats] = useState({ tasks: 0, shopping: 0, expenseTotalCents: 0, events: 0 });
+  const [stats, setStats] = useState({ tasks: 0, shopping: 0, expenseTotalCents: 0, incomeTotalCents: 0, balanceCents: 0, events: 0 });
   const [todayMeals, setTodayMeals] = useState<{ meal_type: string; title: string; notes: string | null }[]>([]);
   const [dueTasks, setDueTasks] = useState<{ id: string; title: string; due_date: string }[]>([]);
   const [upcomingEvents, setUpcomingEvents] = useState<{ id: string; title: string; starts_at: string; all_day: boolean }[]>([]);
@@ -70,8 +70,10 @@ export function Dashboard() {
       setDueTasks(due.data ?? []);
       setUpcomingEvents(upcoming.data ?? []);
       setLoadError(Boolean(due.error || upcoming.error || meals.error));
-      const expenseTotalCents = (expenses.data ?? []).reduce((total, expense) => total + amountToCents(expense.amount), 0);
-      setStats({ tasks: tasks.data?.length ?? 0, shopping: shopping.data?.length ?? 0, expenseTotalCents, events: events.data?.length ?? 0 });
+      const expenseRows = (expenses.data ?? []) as { amount: number | string; kind: "expense" | "income" }[];
+      const expenseTotalCents = sumByKindCents(expenseRows, "expense");
+      const incomeTotalCents = sumByKindCents(expenseRows, "income");
+      setStats({ tasks: tasks.data?.length ?? 0, shopping: shopping.data?.length ?? 0, expenseTotalCents, incomeTotalCents, balanceCents: incomeTotalCents - expenseTotalCents, events: events.data?.length ?? 0 });
       setLoading(false);
     }
     void load();
@@ -86,7 +88,9 @@ export function Dashboard() {
   const statCards = [
     { href: "/tasks", label: "Tareas pendientes", value: stats.tasks, icon: CheckSquare, tone: "teal", empty: "Todo al día" },
     { href: "/shopping", label: "Artículos por comprar", value: stats.shopping, icon: ShoppingBasket, tone: "amber", empty: "Lista vacía" },
-    { href: "/expenses", label: "Gastos registrados", value: formatMoney(stats.expenseTotalCents), icon: Wallet, tone: "violet", empty: "Sin gastos este mes", isEmpty: stats.expenseTotalCents === 0 },
+    { href: "/expenses", label: "Gastos", value: formatMoney(stats.expenseTotalCents), icon: Wallet, tone: "violet", empty: "Sin gastos este mes", isEmpty: stats.expenseTotalCents === 0 },
+    { href: "/expenses", label: "Ingresos", value: formatMoney(stats.incomeTotalCents), icon: ArrowUpCircle, tone: "teal", empty: "Sin ingresos este mes", isEmpty: stats.incomeTotalCents === 0 },
+    { href: "/expenses", label: "Balance", value: formatMoney(stats.balanceCents), icon: Scale, tone: stats.balanceCents < 0 ? "red" : "blue", empty: "Sin movimientos este mes", isEmpty: stats.balanceCents === 0 },
     { href: "/calendar", label: "Próximos eventos", value: stats.events, icon: CalendarDays, tone: "blue", empty: "Agenda despejada" },
   ];
 

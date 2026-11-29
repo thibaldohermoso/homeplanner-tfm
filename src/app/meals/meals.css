@@ -21,3 +21,43 @@
   .meal-mobile-main { min-width: 0; display: grid; }
   .meal-mobile-main :is(span, small) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 }
+
+.meal-dish-picker { position: relative; }
+.meal-dish-search { display: flex; align-items: center; gap: 8px; min-height: 44px; border: 1px solid var(--control-border); border-radius: var(--radius-sm); padding: 0 12px; background: var(--surface); color: var(--muted); }
+.meal-dish-search:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
+.meal-dish-search input { width: 100%; min-width: 0; border: 0; outline: 0; padding: 10px 0; background: transparent; color: var(--foreground); }
+.meal-dish-options { position: absolute; z-index: 3; right: 0; left: 0; display: grid; gap: 2px; max-height: 220px; overflow-y: auto; margin-top: 4px; padding: 5px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); box-shadow: var(--shadow-md); }
+.meal-dish-options button { display: grid; gap: 2px; min-height: 44px; border: 0; border-radius: 6px; padding: 8px 10px; background: transparent; color: var(--foreground); text-align: left; }
+.meal-dish-options button:hover, .meal-dish-options button[aria-selected="true"] { background: var(--primary-soft); }
+.meal-dish-options small, .meal-dish-help, .meal-repository-save small { color: var(--muted); font-size: 12px; }
+.meal-repository-save { display: flex; align-items: flex-start; gap: 9px; cursor: pointer; }
+.meal-repository-save input { width: 20px; height: 20px; flex: 0 0 20px; accent-color: var(--primary); }
+.meal-repository-save span { display: grid; gap: 2px; }
+.meal-quick-picker { display: grid; gap: 8px; margin-top: 16px; }
+.meal-quick-picker > p { margin-bottom: 4px; }
+.meal-quick-dish { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 54px; border: 1px solid var(--border); border-radius: var(--radius-md); padding: 10px 12px; background: var(--surface); color: var(--foreground); text-align: left; }
+.meal-quick-dish:hover, .meal-quick-dish:focus-visible { border-color: var(--accent-border); background: var(--primary-soft); }
+.meal-quick-dish span { display: grid; gap: 2px; min-width: 0; }
+.meal-quick-dish strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.meal-quick-dish small, .meal-quick-dish em { color: var(--muted); font-size: 11px; }
+.meal-quick-dish em { flex: 0 0 auto; font-style: normal; }
+.meal-repository { display: grid; gap: 18px; margin-top: 16px; }
+.meal-repository-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.meal-repository-header p { margin: 0; font-size: 13px; }
+.meal-dish-form { display: grid; gap: 14px; padding-bottom: 18px; border-bottom: 1px solid var(--border); }
+.meal-dish-form .field input, .meal-dish-form .field select, .meal-dish-form .field textarea { min-height: 44px; }
+.meal-dish-form-actions { display: flex; justify-content: flex-end; gap: 8px; padding-top: 4px; }
+.meal-repository-list { display: grid; gap: 8px; }
+.meal-repository-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-muted); }
+.meal-repository-item > div:first-child { min-width: 0; display: grid; gap: 3px; }
+.meal-repository-item strong { overflow-wrap: anywhere; }
+.meal-repository-item p { margin: 0; color: var(--muted); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.meal-repository-item small { color: var(--muted); font-size: 11px; }
+.meal-repository-actions { display: flex; gap: 2px; flex-shrink: 0; }
+
+@media (max-width: 560px) {
+  .meal-repository-header { display: grid; }
+  .meal-repository-header .button { width: 100%; }
+  .meal-repository-item { align-items: flex-start; }
+  .meal-repository-actions { margin-top: -5px; }
+}

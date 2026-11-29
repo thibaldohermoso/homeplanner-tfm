@@ -1,7 +1,18 @@
 "use client";
 
 import { Check, Eye, EyeOff, Inbox, Loader2, X } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FocusEvent, type ReactNode } from "react";
+import { scheduleToastAutoClose } from "@/lib/utils/toast";
+
+export const TOAST_SUCCESS_DURATION_MS = 2000;
+export const TOAST_INFO_DURATION_MS = 2000;
+export const TOAST_ERROR_DURATION_MS = 5000;
+
+export type ToastTone = "info" | "success" | "error";
+
+function toastDuration(tone: ToastTone) {
+  return tone === "error" ? TOAST_ERROR_DURATION_MS : tone === "success" ? TOAST_SUCCESS_DURATION_MS : TOAST_INFO_DURATION_MS;
+}
 
 export function Button({ children, variant = "primary", loading, disabled, className = "", ...props }: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "secondary" | "ghost" | "danger"; loading?: boolean }) {
   return <button {...props} className={`button button-${variant === "ghost" ? "quiet" : variant} ${className}`} disabled={loading || disabled} aria-busy={loading || undefined}>{loading && <Loader2 size={16} className="spin" aria-hidden="true" />}{children}</button>;
@@ -60,4 +71,60 @@ export function Checkbox({ checked, onChange, label }: { checked: boolean; onCha
 export function Modal({ open, title, onClose, children }: { open: boolean; title: string; onClose: () => void; children: ReactNode }) { if (!open) return null; return <div className="modal-backdrop" role="presentation" onMouseDown={onClose}><section className="modal" role="dialog" aria-modal="true" aria-label={title} onMouseDown={(event) => event.stopPropagation()}><header><h2>{title}</h2><button className="button button-quiet" aria-label="Cerrar" onClick={onClose}><X size={18} /></button></header>{children}</section></div>; }
 export function Drawer(props: React.ComponentProps<typeof Modal>) { return <Modal {...props} />; }
 export function ConfirmDialog({ open, title, message, confirmLabel = "Confirmar", onClose, onConfirm, loading = false }: { open: boolean; title: string; message: string; confirmLabel?: string; onClose: () => void; onConfirm: () => void; loading?: boolean }) { return <Modal open={open} title={title} onClose={onClose}><p className="confirm-message">{message}</p><div className="confirm-actions"><Button type="button" variant="ghost" onClick={onClose} disabled={loading}>Cancelar</Button><Button type="button" variant="danger" loading={loading} onClick={onConfirm}>{confirmLabel}</Button></div></Modal>; }
-export function Toast({ message, tone = "info", onClose }: { message: string; tone?: "info" | "success" | "error"; onClose?: () => void }) { return <div className={`toast toast-${tone}`} role="status">{message}{onClose && <button className="button button-quiet" aria-label="Cerrar aviso" onClick={onClose}><X size={16} /></button>}</div>; }
+export function Toast({ message, tone = "info", onClose }: { message: string; tone?: ToastTone; onClose?: () => void }) {
+  const onCloseRef = useRef(onClose);
+  const timerCleanupRef = useRef<(() => void) | null>(null);
+  const startedAtRef = useRef<number | null>(null);
+  const remainingRef = useRef(toastDuration(tone));
+  const hoveredRef = useRef(false);
+  const focusedRef = useRef(false);
+  const pausedRef = useRef(false);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  function stopTimer() {
+    timerCleanupRef.current?.();
+    timerCleanupRef.current = null;
+    if (startedAtRef.current !== null) {
+      remainingRef.current = Math.max(0, remainingRef.current - (Date.now() - startedAtRef.current));
+      startedAtRef.current = null;
+    }
+  }
+
+  function startTimer() {
+    if (pausedRef.current || timerCleanupRef.current || !onCloseRef.current) return;
+    if (remainingRef.current <= 0) { onCloseRef.current(); return; }
+    startedAtRef.current = Date.now();
+    timerCleanupRef.current = scheduleToastAutoClose(() => {
+      timerCleanupRef.current = null;
+      startedAtRef.current = null;
+      remainingRef.current = 0;
+      onCloseRef.current?.();
+    }, remainingRef.current);
+  }
+
+  function syncPausedState() {
+    const shouldPause = hoveredRef.current || focusedRef.current;
+    if (shouldPause === pausedRef.current) return;
+    pausedRef.current = shouldPause;
+    if (shouldPause) stopTimer(); else startTimer();
+  }
+
+  function handleBlur(event: FocusEvent<HTMLDivElement>) {
+    const nextTarget = event.relatedTarget as Node | null;
+    if (nextTarget && event.currentTarget.contains(nextTarget)) return;
+    focusedRef.current = false;
+    syncPausedState();
+  }
+
+  useEffect(() => {
+    stopTimer();
+    remainingRef.current = toastDuration(tone);
+    startTimer();
+    return stopTimer;
+  }, [message, tone]);
+
+  return <div className={`toast toast-${tone}`} role="status" onMouseEnter={() => { hoveredRef.current = true; syncPausedState(); }} onMouseLeave={() => { hoveredRef.current = false; syncPausedState(); }} onFocus={() => { focusedRef.current = true; syncPausedState(); }} onBlur={handleBlur}>{message}{onClose && <button className="button button-quiet" aria-label="Cerrar aviso" onClick={onClose}><X size={16} /></button>}</div>;
+}
