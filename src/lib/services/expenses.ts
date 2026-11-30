@@ -10,6 +10,7 @@ export type ExpenseCategory = {
   name: string;
   color: string;
   kind: TransactionKind;
+  responsible_id: string | null;
 };
 
 export type ExpenseMember = {
@@ -54,7 +55,7 @@ export type ExpenseInput = {
 export async function listExpenses(householdId: string, from?: string, to?: string) {
   let query = createClient()
     .from("expenses")
-    .select("id, household_id, kind, category_id, amount, description, spent_on, paid_by, shopping_list_id, created_at, updated_at, expense_categories:category_id(id, household_id, name, color, kind), profiles:paid_by(id, display_name), shopping_lists:shopping_list_id(id, name)")
+    .select("id, household_id, kind, category_id, amount, description, spent_on, paid_by, shopping_list_id, created_at, updated_at, expense_categories:category_id(id, household_id, name, color, kind, responsible_id), profiles:paid_by(id, display_name), shopping_lists:shopping_list_id(id, name)")
     .eq("household_id", householdId)
     .order("spent_on", { ascending: false })
     .order("created_at", { ascending: false });
@@ -66,7 +67,7 @@ export async function listExpenses(householdId: string, from?: string, to?: stri
 export async function listExpenseCategories(householdId: string, kind?: TransactionKind) {
   let query = createClient()
     .from("expense_categories")
-    .select("id, household_id, name, color, kind")
+    .select("id, household_id, name, color, kind, responsible_id")
     .eq("household_id", householdId)
     .order("name", { ascending: true });
   if (kind) query = query.eq("kind", kind);
@@ -135,6 +136,9 @@ export function translateExpenseError(message: string) {
   const normalized = message.toLowerCase();
   if (normalized.includes("shopping_list_id")) return "Esta lista de compras ya tiene un gasto registrado.";
   if (normalized.includes("categoría") && normalized.includes("tipo")) return "La categoría no coincide con el tipo de movimiento.";
+  if (normalized.includes("responsable") && normalized.includes("hogar")) return "El responsable debe pertenecer al hogar.";
+  if (normalized.includes("mes") && normalized.includes("día 1")) return "El mes debe ser el primer día del mes.";
+  if (normalized.includes("presupuesto") && normalized.includes("negativo")) return "El presupuesto no puede ser negativo.";
   if (normalized.includes("duplicate") || normalized.includes("unique")) return "Esa categoría ya existe.";
   if (normalized.includes("permission") || normalized.includes("policy") || normalized.includes("rls")) return "No tienes permiso para modificar este movimiento.";
   return "No se ha podido guardar el movimiento. Inténtalo de nuevo.";
@@ -144,7 +148,7 @@ export async function createExpenseCategory(householdId: string, name: string, c
   return createClient()
     .from("expense_categories")
     .insert({ household_id: householdId, name: name.trim(), color, kind })
-    .select("id, household_id, name, color, kind")
+    .select("id, household_id, name, color, kind, responsible_id")
     .single();
 }
 
@@ -154,7 +158,7 @@ export async function renameExpenseCategory(categoryId: string, householdId: str
     .update({ name: name.trim() })
     .eq("id", categoryId)
     .eq("household_id", householdId)
-    .select("id, household_id, name, color, kind")
+    .select("id, household_id, name, color, kind, responsible_id")
     .single();
 }
 
