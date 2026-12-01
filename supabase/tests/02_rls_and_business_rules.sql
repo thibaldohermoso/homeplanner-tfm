@@ -51,7 +51,7 @@ select set_config('request.jwt.claims', json_build_object('sub', (select id from
 create temp table hp_created_household(id uuid);
 insert into hp_created_household select public.create_household('HP Test Seeded');
 
-select is((select count(*)::int from public.expense_categories where household_id = (select id from hp_created_household)), 6, 'create_household siembra seis categorías');
+select is((select count(*)::int from public.expense_categories where household_id = (select id from hp_created_household)), 9, 'create_household siembra nueve categorías');
 select throws_ok($$select public.join_household('NO-EXISTE')$$, 'Código de invitación no válido', 'join_household rechaza un código inválido');
 
 set local role postgres;
@@ -102,6 +102,7 @@ select
   (select id from public.task_templates where household_id = b_id and title = 'Plantilla B') as b_template_id,
   (select id from public.dishes where household_id = a_id and title = 'Plato A') as a_dish_id,
   (select id from public.dishes where household_id = b_id and title = 'Plato B') as b_dish_id,
+  (select id from public.expense_categories where household_id = b_id and name = 'Pruebas B' and kind = 'expense') as b_expense_category_id,
   (select id from public.notes where household_id = a_id and title = 'Nota privada A') as a_private_note_id,
   (select id from public.notes where household_id = a_id and title = 'Nota compartida A') as a_shared_note_id,
   (select id from public.notes where household_id = b_id and title = 'Nota privada B') as b_private_note_id,
@@ -136,27 +137,17 @@ select public.join_household((select invite_code from hp_invite_code));
 select is((select count(*)::int from public.household_members where household_id = (select a_id from hp_test_households) and user_id = (select id from hp_test_users where n = 2)), 1, 'unirse dos veces no duplica la membresía');
 select is((select count(*)::int from public.notes where id = (select a_private_note_id from hp_test_new_rows)), 0, 'B no ve una nota privada de otro miembro');
 select is((select count(*)::int from public.notes where id = (select a_shared_note_id from hp_test_new_rows)), 1, 'B sí ve una nota compartida del hogar');
-select is((with changed as (
-  update public.notes set title = 'Edición no autorizada'
-  where id = (select a_shared_note_id from hp_test_new_rows)
-  returning id
-) select count(*)::int from changed), 0, 'B no puede editar una nota de otro autor');
-select is((with removed as (
-  delete from public.notes
-  where id = (select a_shared_note_id from hp_test_new_rows)
-  returning id
-) select count(*)::int from removed), 0, 'B no puede borrar una nota de otro autor');
+update public.notes set title = 'Edición no autorizada'
+where id = (select a_shared_note_id from hp_test_new_rows);
+select is((select title from public.notes where id = (select a_shared_note_id from hp_test_new_rows)), 'Nota compartida A', 'B no puede editar una nota de otro autor');
+delete from public.notes where id = (select a_shared_note_id from hp_test_new_rows);
+select is((select count(*)::int from public.notes where id = (select a_shared_note_id from hp_test_new_rows)), 1, 'B no puede borrar una nota de otro autor');
 select set_config('request.jwt.claims', json_build_object('sub', (select id from hp_test_users where n = 1)::text, 'role', 'authenticated')::text, true);
-select is((with changed as (
-  update public.notes set title = 'Nota privada A editada'
-  where id = (select a_private_note_id from hp_test_new_rows)
-  returning id
-) select count(*)::int from changed), 1, 'el autor sí puede editar su nota');
-select is((with removed as (
-  delete from public.notes
-  where id = (select a_private_note_id from hp_test_new_rows)
-  returning id
-) select count(*)::int from removed), 1, 'el autor sí puede borrar su nota');
+update public.notes set title = 'Nota privada A editada'
+where id = (select a_private_note_id from hp_test_new_rows);
+select is((select title from public.notes where id = (select a_private_note_id from hp_test_new_rows)), 'Nota privada A editada', 'el autor sí puede editar su nota');
+delete from public.notes where id = (select a_private_note_id from hp_test_new_rows);
+select is((select count(*)::int from public.notes where id = (select a_private_note_id from hp_test_new_rows)), 0, 'el autor sí puede borrar su nota');
 
 set local role postgres;
 insert into public.category_budgets (household_id, category_id, month, amount)
@@ -188,9 +179,9 @@ insert into public.tasks (household_id, title, assigned_to)
 select b_id, 'Tarea B', (select id from hp_test_users where n = 2) from hp_test_households;
 select throws_ok($$insert into public.tasks (household_id, title, assigned_to) select a_id, 'Tarea inválida', (select id from hp_test_users where n = 3) from hp_test_households$$, 'La persona asignada no pertenece al hogar de la tarea', 'tasks rechaza personas de otro hogar');
 select throws_ok($$insert into public.events (household_id, title, starts_at, task_id) select a_id, 'Evento inválido', now(), (select id from public.tasks where household_id = b_id limit 1) from hp_test_households$$, 'La tarea enlazada no pertenece al hogar del evento', 'events rechaza tareas de otro hogar');
-select throws_ok($$insert into public.expenses (household_id, category_id, amount, paid_by) select a_id, (select id from public.expense_categories where household_id = b_id limit 1), 2.00, (select id from hp_test_users where n = 1) from hp_test_households$$, 'La categoría del gasto no pertenece al hogar', 'expenses rechaza categorías de otro hogar');
-select throws_ok($$insert into public.expenses (household_id, category_id, amount, paid_by) select a_id, (select id from public.expense_categories where household_id = a_id limit 1), 2.00, (select id from hp_test_users where n = 3) from hp_test_households$$, 'La persona pagadora no pertenece al hogar del gasto', 'expenses rechaza pagadores de otro hogar');
-select throws_ok($$insert into public.expenses (household_id, category_id, amount, shopping_list_id, paid_by) select a_id, (select id from public.expense_categories where household_id = a_id limit 1), 2.00, (select id from public.shopping_lists where household_id = b_id limit 1), (select id from hp_test_users where n = 1) from hp_test_households$$, 'La lista de compras del gasto no pertenece al hogar', 'expenses rechaza listas de otro hogar');
+select throws_ok($$insert into public.expenses (household_id, category_id, amount, paid_by) select a_id, (select id from public.expense_categories where household_id = b_id and kind = 'expense' limit 1), 2.00, (select id from hp_test_users where n = 1) from hp_test_households$$, 'La categoría no pertenece al hogar o no coincide con el tipo (gasto/ingreso)', 'expenses rechaza categorías de otro hogar');
+select throws_ok($$insert into public.expenses (household_id, category_id, amount, paid_by) select a_id, (select id from public.expense_categories where household_id = a_id and kind = 'expense' limit 1), 2.00, (select id from hp_test_users where n = 3) from hp_test_households$$, 'La persona pagadora no pertenece al hogar del gasto', 'expenses rechaza pagadores de otro hogar');
+select throws_ok($$insert into public.expenses (household_id, category_id, amount, shopping_list_id, paid_by) select a_id, (select id from public.expense_categories where household_id = a_id and kind = 'expense' limit 1), 2.00, (select id from public.shopping_lists where household_id = b_id limit 1), (select id from hp_test_users where n = 1) from hp_test_households$$, 'La lista de compras del gasto no pertenece al hogar', 'expenses rechaza listas de otro hogar');
 select throws_ok($$insert into public.shopping_items (household_id, list_id, name) select a_id, (select id from public.shopping_lists where household_id = b_id limit 1), 'Artículo inválido' from hp_test_households$$, 'La lista de compras no pertenece al hogar del artículo', 'shopping_items rechaza listas de otro hogar');
 insert into public.tasks (household_id, title, assigned_to)
 select a_id, 'Tarea A', (select id from hp_test_users where n = 1) from hp_test_households;
@@ -202,23 +193,23 @@ select a_id, current_date, 'lunch', 'Comida A' from hp_test_households;
 insert into public.events (household_id, title, starts_at)
 select a_id, 'Evento A', now() from hp_test_households;
 insert into public.expenses (household_id, category_id, amount, paid_by, shopping_list_id)
-select a_id, (select id from public.expense_categories where household_id = a_id limit 1), 1.00, (select id from hp_test_users where n = 1), (select id from public.shopping_lists where household_id = a_id limit 1) from hp_test_households;
-select throws_ok($$insert into public.expenses (household_id, category_id, amount, shopping_list_id, paid_by) select a_id, (select id from public.expense_categories where household_id = a_id limit 1), 3.00, (select id from public.shopping_lists where household_id = a_id limit 1), (select id from hp_test_users where n = 1) from hp_test_households$$, 'duplicate key value violates unique constraint "expenses_one_per_shopping_list"', 'expenses limita a un gasto por lista');
+select a_id, (select id from public.expense_categories where household_id = a_id and kind = 'expense' limit 1), 1.00, (select id from hp_test_users where n = 1), (select id from public.shopping_lists where household_id = a_id limit 1) from hp_test_households;
+select throws_ok($$insert into public.expenses (household_id, category_id, amount, shopping_list_id, paid_by) select a_id, (select id from public.expense_categories where household_id = a_id and kind = 'expense' limit 1), 3.00, (select id from public.shopping_lists where household_id = a_id limit 1), (select id from hp_test_users where n = 1) from hp_test_households$$, 'duplicate key value violates unique constraint "expenses_one_per_shopping_list"', 'expenses limita a un gasto por lista');
 
 set local role authenticated;
 select set_config('request.jwt.claims', json_build_object('sub', (select id from hp_test_users where n = 1)::text, 'role', 'authenticated')::text, true);
-select is((select count(*)::int from public.category_budgets where household_id = (select a_id from hp_test_households)), 1, 'A ve sus presupuestos');
+select is((select count(*)::int from public.category_budgets where household_id = (select a_id from hp_test_households) and month = date_trunc('month', current_date)::date), 1, 'A ve sus presupuestos');
 select is((select count(*)::int from public.category_budgets where household_id = (select b_id from hp_test_households)), 0, 'A no ve presupuestos de otro hogar');
 select is((select count(*)::int from public.month_balances where household_id = (select a_id from hp_test_households)), 1, 'A ve su saldo mensual');
 select is((select count(*)::int from public.month_balances where household_id = (select b_id from hp_test_households)), 0, 'A no ve saldos de otro hogar');
 select throws_ok($$insert into public.category_budgets (household_id, category_id, month, amount)
-  select b_id, (select id from public.expense_categories where household_id = b_id and name = 'Pruebas B'), date_trunc('month', current_date)::date, 10.00
+  select b_id, (select b_expense_category_id from hp_test_new_rows), date_trunc('month', current_date)::date, 10.00
   from hp_test_households$$,
   'new row violates row-level security policy for table "category_budgets"', 'A no puede escribir presupuestos de otro hogar');
 select throws_ok($$insert into public.month_balances (household_id, month, opening_balance)
   select b_id, date_trunc('month', current_date)::date, 10.00 from hp_test_households$$,
   'new row violates row-level security policy for table "month_balances"', 'A no puede escribir saldos de otro hogar');
-select throws_ok($$select public.copy_budget_from_previous_month((select a_id from hp_test_households), current_date)$$, 'El mes debe ser el día 1', 'copy_budget rechaza meses que no son día 1');
+select throws_ok($$select public.copy_budget_from_previous_month((select a_id from hp_test_households), (date_trunc('month', current_date)::date + 1))$$, 'El mes debe ser el día 1', 'copy_budget rechaza meses que no son día 1');
 select is(public.copy_budget_from_previous_month((select a_id from hp_test_households), date_trunc('month', current_date)::date), 1, 'copy_budget copia solo la categoría que falta');
 select is((select amount from public.category_budgets where household_id = (select a_id from hp_test_households) and category_id = (select id from public.expense_categories where household_id = (select a_id from hp_test_households) and name = 'Pruebas') and month = date_trunc('month', current_date)::date), 99.00::numeric, 'copy_budget conserva el presupuesto existente');
 select is((select amount from public.category_budgets where household_id = (select a_id from hp_test_households) and category_id = (select id from public.expense_categories where household_id = (select a_id from hp_test_households) and name = 'Ingresos de prueba') and month = date_trunc('month', current_date)::date), 250.00::numeric, 'copy_budget copia el importe anterior');
