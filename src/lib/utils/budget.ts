@@ -55,6 +55,41 @@ export type SummarizeBudgetInput = {
   month?: string;
 };
 
+export type MemberBalance = {
+  userId: string;
+  displayName: string;
+  incomeCents: number;
+  expenseCents: number;
+  balanceCents: number;
+};
+
+export function summarizeMemberBalances(
+  members: { userId: string; displayName: string }[],
+  movements: { kind: "expense" | "income"; paid_by: string | null; amount: number | string }[],
+): MemberBalance[] {
+  const balances = new Map<string, MemberBalance>(members.map((member) => [member.userId, {
+    userId: member.userId,
+    displayName: member.displayName,
+    incomeCents: 0,
+    expenseCents: 0,
+    balanceCents: 0,
+  }]));
+
+  movements.forEach((movement) => {
+    if (!movement.paid_by) return;
+    const balance = balances.get(movement.paid_by);
+    if (!balance) return;
+    const cents = Math.abs(amountToCents(movement.amount));
+    if (movement.kind === "income") balance.incomeCents += cents;
+    else balance.expenseCents += cents;
+    balance.balanceCents = balance.incomeCents - balance.expenseCents;
+  });
+
+  return [...balances.values()]
+    .filter((balance) => balance.incomeCents > 0 || balance.expenseCents > 0)
+    .sort((left, right) => right.balanceCents - left.balanceCents);
+}
+
 function gcd(a: bigint, b: bigint): bigint {
   let left = a < BigInt(0) ? -a : a;
   let right = b < BigInt(0) ? -b : b;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { closingBalance, monthDelta, parseAmountExpression, summarizeBalance, summarizeBudget, variationPercent } from "@/lib/utils/budget";
+import { closingBalance, monthDelta, parseAmountExpression, summarizeBalance, summarizeBudget, summarizeMemberBalances, variationPercent } from "@/lib/utils/budget";
 
 describe("parser de expresiones de presupuesto", () => {
   it("acepta fórmulas del Excel, coma decimal y operadores", () => {
@@ -81,5 +81,47 @@ describe("saldos mensuales", () => {
     expect(variationPercent(13000, 100000)).toBe(13);
     expect(variationPercent(13000, 0)).toBeNull();
     expect(summarizeBalance({ openingBalanceCents: 100000, incomeActualCents: 25000, expenseActualCents: 12000 })).toEqual({ closingBalance: 113000, monthDelta: 13000, variationPercent: 13 });
+  });
+});
+
+describe("balance mensual por miembro", () => {
+  const members = [
+    { userId: "thibal", displayName: "Thibal" },
+    { userId: "leo", displayName: "Leo" },
+  ];
+
+  it("suma ingresos y gastos y calcula el balance en céntimos", () => {
+    const balances = summarizeMemberBalances(members, [
+      { kind: "income", paid_by: "thibal", amount: "1000,00" },
+      { kind: "expense", paid_by: "thibal", amount: "800.00" },
+    ]);
+
+    expect(balances).toEqual([{ userId: "thibal", displayName: "Thibal", incomeCents: 100000, expenseCents: 80000, balanceCents: 20000 }]);
+  });
+
+  it("omite miembros sin movimientos", () => {
+    const balances = summarizeMemberBalances(members, [{ kind: "income", paid_by: "thibal", amount: 100 }]);
+
+    expect(balances.map((balance) => balance.userId)).toEqual(["thibal"]);
+  });
+
+  it("ignora movimientos sin miembro asignado", () => {
+    const balances = summarizeMemberBalances(members, [{ kind: "expense", paid_by: null, amount: 100 }]);
+
+    expect(balances).toEqual([]);
+  });
+
+  it("ordena de mayor a menor balance", () => {
+    const balances = summarizeMemberBalances(members, [
+      { kind: "income", paid_by: "thibal", amount: 1000 },
+      { kind: "expense", paid_by: "thibal", amount: 800 },
+      { kind: "income", paid_by: "leo", amount: 1300 },
+      { kind: "expense", paid_by: "leo", amount: 450 },
+    ]);
+
+    expect(balances.map((balance) => [balance.userId, balance.balanceCents])).toEqual([
+      ["leo", 85000],
+      ["thibal", 20000],
+    ]);
   });
 });
