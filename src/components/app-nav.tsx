@@ -46,5 +46,33 @@ export function AppNav() {
   return <><aside className="sidebar"><Logo className="sidebar-brand" href="/dashboard" /><nav className="sidebar-nav" aria-label="Navegación principal">{links}</nav><div className="sidebar-user"><Link className="sidebar-user-link" href="/profile"><div className="avatar">{userName.slice(0, 1).toUpperCase()}</div><div><strong>{userName}</strong><span title={householdName}>{householdName}</span></div></Link><button className="button button-quiet sidebar-logout" onClick={handleLogout} aria-label="Cerrar sesión"><LogOut size={17} /></button></div></aside><header className="topbar mobile-topbar"><div className="shell topbar-inner"><div className="mobile-brand"><Logo href="/dashboard" /><span title={householdName}>{householdName}</span></div><Link className="mobile-profile-link" href="/profile" aria-label={`Abrir perfil de ${userName}`}><div className="avatar">{userName.slice(0, 1).toUpperCase()}</div></Link></div></header><nav className="bottom-nav" aria-label="Navegación móvil">{links}</nav></>;
 }
 
-export function AddFab({ href = "#" }: { href?: string }) { return <Link className="button button-primary mobile-fab" href={href} aria-label="Añadir"><Plus size={22} /></Link>; }
+export function focusSection(id: string) {
+  const target = document.getElementById(id);
+  if (!target) return;
+  target.scrollIntoView({ behavior: "smooth", block: "center" });
+  if (target.matches("input, textarea, select, button, a[href], [tabindex]")) target.focus({ preventScroll: true });
+}
+
+function useFabHidden() {
+  const [hidden, setHidden] = useState(false);
+  useEffect(() => {
+    let last = window.scrollY;
+    const onScroll = () => {
+      const y = window.scrollY;
+      if (Math.abs(y - last) < 8) return;
+      setHidden(y > last && y > 80);
+      last = y;
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+  return hidden;
+}
+
+export function AddFab({ href = "#", onClick }: { href?: string; onClick?: () => void }) {
+  const hidden = useFabHidden();
+  const className = `button button-primary mobile-fab${hidden ? " fab-hidden" : ""}`;
+  if (onClick) return <button type="button" className={className} onClick={onClick} aria-label="Añadir"><Plus size={22} /></button>;
+  return <Link className={className} href={href} aria-label="Añadir"><Plus size={22} /></Link>;
+}
 export function MealsLink() { return <Link className="button button-secondary" href="/meals"><Utensils size={16} /> Planificar comidas</Link>; }
